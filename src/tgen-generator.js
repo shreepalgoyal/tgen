@@ -1,6 +1,6 @@
 module.exports = function (tgen) {
   tgen.getGenerator = function (width, height, normalize) {
-    const self = this;
+    const self = tgen;
     const time = {}; // time object for stat
     let rendered = []; // rendered effects real params
     let wha = null; // width and height average
