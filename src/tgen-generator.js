@@ -1340,6 +1340,24 @@ module.exports = function (tgen) {
       config.items = items;
     };
 
+    function applyItemDefaults(effect, values) {
+      const defaults = self.defaults[effect];
+
+      if (!defaults) {
+        return;
+      }
+
+      for (let key in defaults) {
+        if (values[key] === undefined) {
+          values[key] = defaults[key];
+
+          if (values[key] === "randomalpha") {
+            values[key] = tgen.randomRGBA();
+          }
+        }
+      }
+    }
+
     generator.prepareConfig = function (config) {
       if (config === undefined || config === null) {
         config = {};
@@ -1347,28 +1365,16 @@ module.exports = function (tgen) {
 
       this.parseLayers(config);
 
-      let effect, values;
-
       // parse items and set defaults
       for (let index in config.items) {
-        effect = config.items[index][1];
-        values =
+        const effect = config.items[index][1];
+        const values =
           config.items[index][2] !== undefined &&
           config.items[index][2] !== null
             ? config.items[index][2]
             : {};
 
-        if (self.defaults[effect]) {
-          for (let key in self.defaults[effect]) {
-            if (values[key] === undefined) {
-              values[key] = self.defaults[effect][key];
-
-              if (values[key] === "randomalpha") {
-                values[key] = tgen.randomRGBA();
-              }
-            }
-          }
-        }
+        applyItemDefaults(effect, values);
       }
     };
 

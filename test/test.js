@@ -983,4 +983,126 @@ describe("tgen", function () {
     assert.strictEqual(pixel6[3], 255);
   });
 
+  describe("prepareConfig", function () {
+    it("accepts undefined and null config", function () {
+      const generator = tgen.init(size, size);
+
+      assert.doesNotThrow(() => generator.prepareConfig(undefined));
+      assert.doesNotThrow(() => generator.prepareConfig(null));
+    });
+
+    it("expands layers into items with layer index", function () {
+      const generator = tgen.init(size, size);
+      const layersConfig = {
+        layers: [
+          { items: [["sharpen", { type: 1 }]] },
+          { items: [["sharpen", { type: 2 }], ["dots", { seed: 3 }]] },
+        ],
+      };
+
+      generator.parseLayers(layersConfig);
+
+      assert.deepStrictEqual(layersConfig.items, [
+        [0, "sharpen", { type: 1 }],
+        [1, "sharpen", { type: 2 }],
+        [1, "dots", { seed: 3 }],
+      ]);
+
+      const config = {
+        layers: [
+          { items: [["sharpen", { type: 1 }]] },
+          { items: [["dots", { seed: 3 }]] },
+        ],
+      };
+
+      generator.prepareConfig(config);
+
+      assert.strictEqual(config.items.length, 2);
+      assert.strictEqual(config.items[0][0], 0);
+      assert.strictEqual(config.items[0][1], "sharpen");
+      assert.strictEqual(config.items[0][2].seed, null);
+      assert.strictEqual(config.items[1][0], 1);
+      assert.strictEqual(config.items[1][1], "dots");
+      assert.strictEqual(config.items[1][2].seed, 3);
+    });
+
+    it("ignores parseLayers when layers are absent", function () {
+      const generator = tgen.init(size, size);
+      const config = { items: [[0, "sharpen"]] };
+
+      generator.parseLayers(config);
+
+      assert.deepStrictEqual(config.items, [[0, "sharpen"]]);
+    });
+
+    it("fills missing effect defaults while keeping supplied values", function () {
+      const generator = tgen.init(size, size);
+      const config = {
+        items: [[0, "dots", { rgba: [1, 2, 3, 4], seed: null }]],
+      };
+
+      generator.prepareConfig(config);
+
+      const values = config.items[0][2];
+      assert.deepStrictEqual(values.rgba, [1, 2, 3, 4]);
+      assert.strictEqual(values.seed, null);
+      assert.strictEqual(values.shape, "sphere");
+      assert.strictEqual(values.dynamic, true);
+      assert.deepStrictEqual(values.blend, tgen.blendSafe());
+      assert.deepStrictEqual(values.gridX, [2, 64]);
+      assert.deepStrictEqual(values.gridY, [2, 64]);
+      assert.deepStrictEqual(values.size, [1, 250]);
+      assert.deepStrictEqual(values.xsines, [1, 16]);
+      assert.deepStrictEqual(values.ysines, [1, 16]);
+    });
+
+    it("resolves randomalpha defaults via randomRGBA", function () {
+      const generator = tgen.init(size, size);
+      const config = {
+        items: [[0, "dots", {}]],
+      };
+
+      generator.prepareConfig(config);
+
+      assert.deepStrictEqual(config.items[0][2].rgba, tgen.randomRGBA());
+    });
+
+    it("leaves unknown effect items unchanged", function () {
+      const generator = tgen.init(size, size);
+      const params = { custom: 1 };
+      const config = {
+        items: [
+          [0, "unknown-effect", params],
+          [0, "unknown-effect"],
+        ],
+      };
+
+      generator.prepareConfig(config);
+
+      assert.strictEqual(config.items[0][2], params);
+      assert.deepStrictEqual(config.items[0][2], { custom: 1 });
+      assert.strictEqual(config.items[1][2], undefined);
+    });
+
+    it("treats missing or null params as empty without writing them back", function () {
+      const generator = tgen.init(size, size);
+      const config = {
+        items: [
+          [0, "sharpen"],
+          [0, "sharpen", null],
+          [0, "sharpen", { type: 2 }],
+        ],
+      };
+
+      generator.prepareConfig(config);
+
+      assert.strictEqual(config.items[0][2], undefined);
+      assert.strictEqual(config.items[1][2], null);
+      assert.deepStrictEqual(config.items[2][2], {
+        seed: null,
+        type: 2,
+      });
+    });
+  });
+
 });
