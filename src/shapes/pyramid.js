@@ -2,7 +2,8 @@ module.exports = function (tgen) {
   // pyramid
   tgen.shape(
     "pyramid",
-    function ($g, x, y, sizeX, sizeY, centered, rgba, dynamicopacity) {
+    function ($g, x, y, sizeX, sizeY, centered, rgba) {
+      const dynamicopacity = arguments[7];
       const halfX = Number.parseInt(sizeX / 2, 10);
       const halfY = Number.parseInt(sizeY / 2, 10);
 
