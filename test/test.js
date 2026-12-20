@@ -918,6 +918,30 @@ describe("tgen", function () {
     });
   });
 
+  describe("easing InElastic", function () {
+    it("returns 0 at x = 0", function () {
+      const generator = tgen.init();
+
+      assert.strictEqual(generator.easing.InElastic(0), 0);
+    });
+
+    it("returns 1 at x = 1", function () {
+      const generator = tgen.init();
+
+      assert.strictEqual(generator.easing.InElastic(1), 1);
+    });
+
+    it("returns NaN between 0 and 1 while c4 is not a number", function () {
+      const generator = tgen.init();
+      const easing = generator.easing;
+
+      assert.ok(Number.isNaN(easing.c4));
+      assert.ok(Number.isNaN(easing.InElastic(0.25)));
+      assert.ok(Number.isNaN(easing.InElastic(0.5)));
+      assert.ok(Number.isNaN(easing.InElastic(0.75)));
+    });
+  });
+
   it("test-pattern", function () {
     const sizePattern = 256;
 
