@@ -1,6 +1,6 @@
 # tgen.js
 
-> **Hackathon fork:** This fork of [schalkt/tgen](https://github.com/schalkt/tgen) is the target repository for the Night Shift Crew hackathon project. It adds coverage tooling (c8), SonarQube Cloud CI analysis, and automated-fix configuration. The texture generator source is unchanged from upstream (`schalkt/tgen`). PRs here stay on this fork.
+> **Hackathon fork:** This fork is used as the target repository for **Night Shift Crew**, a project started during the Night Shift hackathon (December 2026). `tgen` is only the target codebase here, not part of the hackathon project. Upstream `tgen` is by Tamas Schalk and is MIT licensed; the original `LICENSE` and copyright notice are kept unchanged. This fork adds coverage tooling (c8), SonarQube Cloud CI analysis, and Sonar settings; the texture generator source is unchanged from [schalkt/tgen](https://github.com/schalkt/tgen). Pull requests here stay on this fork.
 
 **Seamless texture generator in Javascript**
 
