@@ -68,6 +68,40 @@ describe("tgen", function () {
     });
   });
 
+  describe("easing", function () {
+    it("InOutElastic endpoints", function () {
+      const generator = tgen.init(8, 8);
+
+      assert.strictEqual(generator.easing.InOutElastic(0), 0);
+      assert.strictEqual(generator.easing.InOutElastic(1), 1);
+    });
+
+    it("InOutElastic lower half", function () {
+      const generator = tgen.init(8, 8);
+      generator.easing.c5 = (2 * Math.PI) / 4.5;
+
+      assertFloatEqual(
+        generator.easing.InOutElastic(0.25),
+        0.011969444423734044
+      );
+      assertFloatEqual(
+        generator.easing.InOutElastic(-0.25),
+        -0.0000076293945312499805
+      );
+    });
+
+    it("InOutElastic upper half", function () {
+      const generator = tgen.init(8, 8);
+      generator.easing.c5 = (2 * Math.PI) / 4.5;
+
+      assertFloatEqual(generator.easing.InOutElastic(0.5), 0.5);
+      assertFloatEqual(
+        generator.easing.InOutElastic(0.75),
+        0.988030555576266
+      );
+    });
+  });
+
   describe("textures", function () {
     it("waves", function () {
       const generator = tgen.init(size, size, "pingpong");
