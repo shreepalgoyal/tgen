@@ -452,6 +452,258 @@ describe("tgen", function () {
     });
   });
 
+  describe("colormap.init characterization", function () {
+    const sampleItems = function () {
+      return [
+        { percent: 0, rgba: [0, 0, 0, 255] },
+        { percent: 50, rgba: [100, 0, 0, 255] },
+        { percent: 100, rgba: [200, 40, 20, 255] },
+      ];
+    };
+
+    it("resets data, reverse and size for null or undefined colormap", function () {
+      const generator = tgen.init(size, size);
+
+      generator.colormap.init("!fire", 32);
+      assert.strictEqual(generator.colormap.size, 32);
+      assert.strictEqual(generator.colormap.reverse, true);
+      assert.ok(Array.isArray(generator.colormap.data));
+
+      let callbackCalled = false;
+      const result = generator.colormap.init(
+        undefined,
+        undefined,
+        function () {
+          callbackCalled = true;
+        }
+      );
+
+      assert.strictEqual(result, undefined);
+      assert.strictEqual(callbackCalled, false);
+      assert.strictEqual(generator.colormap.data, null);
+      assert.strictEqual(generator.colormap.reverse, false);
+      assert.strictEqual(generator.colormap.size, size);
+
+      generator.colormap.init("!fire", 32);
+      const nullResult = generator.colormap.init(null, 16);
+
+      assert.strictEqual(nullResult, null);
+      assert.strictEqual(generator.colormap.data, null);
+      assert.strictEqual(generator.colormap.reverse, false);
+      assert.strictEqual(generator.colormap.size, 16);
+    });
+
+    it("defaults size to generator width and keeps explicit sizes", function () {
+      const generator = tgen.init(40, 90);
+
+      generator.colormap.init("fire");
+      assert.strictEqual(generator.colormap.size, 40);
+      assert.strictEqual(generator.colormap.data.length, 41);
+
+      generator.colormap.init("fire", null);
+      assert.strictEqual(generator.colormap.size, 40);
+
+      generator.colormap.init("fire", 12);
+      assert.strictEqual(generator.colormap.size, 12);
+      assert.strictEqual(generator.colormap.data.length, 13);
+    });
+
+    it("renders a named colormap and a reversed !name colormap", function () {
+      const normal = tgen.init(size, size);
+      const reversed = tgen.init(size, size);
+      let normalName;
+      let reversedName;
+
+      normal.colormap.init("fire", 8, function (name) {
+        normalName = name;
+      });
+      reversed.colormap.init("!fire", 8, function (name) {
+        reversedName = name;
+      });
+
+      assert.strictEqual(normalName, "fire");
+      assert.strictEqual(reversedName, "!fire");
+      assert.strictEqual(normal.colormap.reverse, false);
+      assert.strictEqual(reversed.colormap.reverse, true);
+      assert.strictEqual(normal.colormap.data.length, 9);
+      assert.strictEqual(reversed.colormap.data.length, 9);
+
+      for (let i = 0; i <= 8; i++) {
+        assert.deepStrictEqual(
+          reversed.colormap.data[i],
+          normal.colormap.data[8 - i]
+        );
+      }
+
+      reversed.colormap.init("fire", 8);
+      assert.strictEqual(reversed.colormap.reverse, false);
+      assert.deepStrictEqual(reversed.colormap.data, normal.colormap.data);
+    });
+
+    it("calls callback but leaves data empty for unknown colormap names", function () {
+      const generator = tgen.init(size, size);
+      let calledWith;
+
+      generator.colormap.init("!not-a-colormap", 16, function (name) {
+        calledWith = name;
+      });
+
+      assert.strictEqual(generator.colormap.reverse, true);
+      assert.strictEqual(generator.colormap.data, null);
+      assert.strictEqual(generator.colormap.size, 16);
+      assert.strictEqual(calledWith, "!not-a-colormap");
+    });
+
+    it("invokes registered colormaps with the raw size argument", function () {
+      const name = "characterization-size";
+      const generator = tgen.init(40, 40);
+      let receivedSize;
+      let callCount = 0;
+
+      tgen.colormap(name, function (sizeArg) {
+        callCount++;
+        receivedSize = sizeArg;
+        return sampleItems();
+      });
+
+      try {
+        let calledWith;
+        generator.colormap.init(name, undefined, function (value) {
+          calledWith = value;
+        });
+
+        assert.strictEqual(callCount, 1);
+        assert.strictEqual(receivedSize, undefined);
+        assert.strictEqual(generator.colormap.size, 40);
+        assert.strictEqual(calledWith, name);
+        assert.strictEqual(generator.colormap.data.length, 41);
+        assert.deepStrictEqual(generator.colormap.data[0], [0, 0, 0, 255]);
+        assert.deepStrictEqual(generator.colormap.data[40], [200, 40, 20, 255]);
+      } finally {
+        delete tgen.colormaps[name];
+      }
+    });
+
+    it("normalizes object item rgba and renders the array", function () {
+      const generator = tgen.init(size, size);
+      generator.calc.seed = 11;
+      const map = [
+        { percent: 0, rgba: [null, undefined, undefined, undefined] },
+        { percent: 100, rgba: [200, 100, 50, 255] },
+      ];
+      let calledWith;
+
+      generator.colormap.init(map, 10, function (value) {
+        calledWith = value;
+      });
+
+      assert.strictEqual(calledWith, map);
+      assert.deepStrictEqual(map[0].rgba, [0, 0, 0, 255]);
+      assert.deepStrictEqual(map[1].rgba, [200, 100, 50, 255]);
+      assert.strictEqual(generator.colormap.reverse, false);
+      assert.strictEqual(generator.colormap.data.length, 11);
+      assert.deepStrictEqual(generator.colormap.data[0], [0, 0, 0, 255]);
+      assert.deepStrictEqual(generator.colormap.data[5], [100, 50, 25, 255]);
+      assert.deepStrictEqual(generator.colormap.data[10], [200, 100, 50, 255]);
+    });
+
+    it("selects a random name from an array of names", function () {
+      const names = ["fire", "ocean", "seashore"];
+      const chooser = tgen.init(size, size);
+      chooser.calc.seed = 7;
+      const expected = chooser.randItemSeed(names);
+
+      const generator = tgen.init(size, size);
+      generator.calc.seed = 7;
+      let calledWith;
+
+      generator.colormap.init(names, 8, function (value) {
+        calledWith = value;
+      });
+
+      const explicit = tgen.init(size, size);
+      explicit.colormap.init(expected, 8);
+
+      assert.ok(names.includes(calledWith));
+      assert.strictEqual(calledWith, expected);
+      assert.strictEqual(generator.colormap.data.length, 9);
+      assert.deepStrictEqual(generator.colormap.data, explicit.colormap.data);
+    });
+
+    it("pickone resolves to a registered colormap name", function () {
+      const names = Object.keys(tgen.colormaps);
+      const chooser = tgen.init(size, size);
+      chooser.calc.seed = 21;
+      const expected = chooser.randItemSeed(names);
+
+      const generator = tgen.init(size, size);
+      generator.calc.seed = 21;
+      let picked;
+
+      generator.colormap.init("pickone", 8, function (name) {
+        picked = name;
+      });
+
+      assert.ok(names.includes(picked));
+      assert.strictEqual(picked, expected);
+      assert.strictEqual(generator.colormap.reverse, false);
+      assert.strictEqual(generator.colormap.data.length, 9);
+    });
+
+    it("random builds and renders a deterministic random colormap", function () {
+      const expectedGenerator = tgen.init(size, size);
+      expectedGenerator.calc.seed = 123;
+      const expectedMap = expectedGenerator.colormap.random();
+
+      const generator = tgen.init(size, size);
+      generator.calc.seed = 123;
+      let calledWith;
+
+      generator.colormap.init("random", 8, function (value) {
+        calledWith = value;
+      });
+
+      assert.ok(Array.isArray(calledWith));
+      assert.deepStrictEqual(calledWith, expectedMap);
+      assert.ok(calledWith.length >= 3 && calledWith.length <= 8);
+      assert.strictEqual(calledWith[0].percent, 0);
+      assert.strictEqual(
+        calledWith[calledWith.length - 1].percent,
+        100
+      );
+
+      const count = calledWith.length - 1;
+      for (let i = 0; i <= count; i++) {
+        const item = calledWith[i];
+        assert.strictEqual(item.percent, Number.parseInt((i / count) * 100));
+        assert.strictEqual(item.rgba.length, 4);
+        for (let c = 0; c < 4; c++) {
+          assert.ok(Number.isInteger(item.rgba[c]));
+          assert.ok(item.rgba[c] >= 0 && item.rgba[c] <= 255);
+        }
+      }
+
+      assert.strictEqual(generator.colormap.reverse, false);
+      assert.strictEqual(generator.colormap.data.length, 9);
+      assert.deepStrictEqual(generator.colormap.data[0], calledWith[0].rgba);
+      assert.deepStrictEqual(
+        generator.colormap.data[8],
+        calledWith[count].rgba
+      );
+    });
+
+    it("ignores non-function callbacks", function () {
+      const generator = tgen.init(size, size);
+
+      assert.doesNotThrow(function () {
+        generator.colormap.init("fire", 8, "not a function");
+      });
+
+      assert.strictEqual(generator.colormap.data.length, 9);
+      assert.strictEqual(generator.colormap.reverse, false);
+    });
+  });
+
   describe("copy-merge", function () {
     it("do is chainable", function () {
       const generator = tgen.init(size, size);
