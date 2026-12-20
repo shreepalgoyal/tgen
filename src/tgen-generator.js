@@ -1372,6 +1372,59 @@ module.exports = function (tgen) {
       }
     };
 
+    const resolvePresetName = function (presetName) {
+      let name = presetName;
+
+      if (presetName === "random") {
+        name = generator.randItemByArraySeed(null, Object.keys(tgen.presets));
+      }
+
+      if (typeof presetName === "object") {
+        name = generator.randItemByArraySeed(null, presetName);
+      }
+
+      return name;
+    };
+
+    const applyPresetSeed = function (items, seed) {
+      for (let key in items) {
+        if (!items[key][2]) {
+          items[key][2] = {};
+        }
+
+        // defaults of the item's effect, not of the preset name
+        const itemDefaults = self.defaults[items[key][1]];
+
+        if (itemDefaults && itemDefaults.seed !== undefined) {
+          items[key][2].seed = seed;
+        }
+      }
+    };
+
+    const importPreset = function (config) {
+      let name;
+
+      if (config.preset && config.preset.name) {
+        name = resolvePresetName(config.preset.name);
+
+        if (name) {
+          const items = JSON.parse(JSON.stringify(tgen.presets[name].items));
+
+          if (config.preset.seed) {
+            applyPresetSeed(items, config.preset.seed);
+          }
+
+          for (let key in config.items) {
+            items.push(config.items[key]);
+          }
+
+          config.items = items;
+        }
+      }
+
+      return name;
+    };
+
     // parse params
     generator.render = function (configInput, progress) {
       const configOriginal = JSON.parse(JSON.stringify(configInput));
@@ -1421,44 +1474,7 @@ module.exports = function (tgen) {
       generator.clear();
 
       // import preset items (name is passed to renderItem below)
-      let name;
-
-      if (config.preset && config.preset.name) {
-        name = config.preset.name;
-
-        if (config.preset.name === "random") {
-          name = generator.randItemByArraySeed(null, Object.keys(tgen.presets));
-        }
-
-        if (typeof config.preset.name === "object") {
-          name = generator.randItemByArraySeed(null, config.preset.name);
-        }
-
-        if (name) {
-          const items = JSON.parse(JSON.stringify(tgen.presets[name].items));
-
-          if (config.preset.seed) {
-            for (let key in items) {
-              if (!items[key][2]) {
-                items[key][2] = {};
-              }
-
-              // defaults of the item's effect, not of the preset name
-              const itemDefaults = self.defaults[items[key][1]];
-
-              if (itemDefaults && itemDefaults.seed !== undefined) {
-                items[key][2].seed = config.preset.seed;
-              }
-            }
-          }
-
-          for (let key in config.items) {
-            items.push(config.items[key]);
-          }
-
-          config.items = items;
-        }
-      }
+      const name = importPreset(config);
 
       this.itemsAll = config.items.length;
 
