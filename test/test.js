@@ -983,4 +983,123 @@ describe("tgen", function () {
     assert.strictEqual(pixel6[3], 255);
   });
 
+  describe("colorplasma", function () {
+    const render = function (width, height, params) {
+      const generator = tgen.init(width, height);
+
+      generator.render({
+        items: [[0, "colorplasma", params]],
+      });
+
+      return generator;
+    };
+
+    const assertPixel = function (generator, x, y, expected) {
+      const pixel = generator.texture.get(x, y);
+
+      for (let k = 0; k < expected.length; k++) {
+        assertFloatEqual(pixel[k], expected[k]);
+      }
+    };
+
+    it("rgb channels are deterministic through all diamond-square levels", function () {
+      const generator = render(size, size, {
+        seed: 3,
+        rgba: [255, 255, 255, 255],
+        scale: 1,
+      });
+
+      const params = generator.params().items[0][2];
+      assert.strictEqual(params.colormap, null);
+      assert.strictEqual(params.scale, 1);
+      assertFloatEqual(params.roughness, 0.6675920666023103);
+      assertFloatEqual(params.contrast, 1.5270409427008418);
+
+      assertPixel(generator, 0, 0, [
+        120.85194396972656, 247.89617919921875, 0, 255,
+      ]);
+      assertPixel(generator, 1, 0, [
+        123.0022201538086, 243.69163513183594, 0, 255,
+      ]);
+      assertPixel(generator, 0, 1, [74.58049774169922, 255, 0, 255]);
+      assertPixel(generator, 20, 20, [
+        138.5186309814453, 139.18231201171875, 206.064453125, 255,
+      ]);
+      assertPixel(generator, 32, 17, [
+        99.80758666992188, 123.29366302490234, 212.58531188964844, 255,
+      ]);
+      assertPixel(generator, 63, 63, [
+        143.12783813476562, 226.3338165283203, 0, 255,
+      ]);
+    });
+
+    it("rgb channels apply a tint and keep their alpha when the scale covers the grid", function () {
+      const generator = render(size, size, {
+        seed: 3,
+        rgba: [100, 150, 200, 128],
+        blend: "",
+        scale: size,
+      });
+
+      assert.strictEqual(generator.params().items[0][2].scale, size);
+      assertPixel(generator, 0, 0, [100, 117.16105651855469, 0, 128]);
+      assertPixel(generator, 20, 20, [0, 63.639190673828125, 0, 128]);
+      assertPixel(generator, 63, 63, [80.17522430419922, 0, 200, 128]);
+    });
+
+    it("samples the red channel through a colormap", function () {
+      const generator = render(size, size, {
+        seed: 3,
+        rgba: [100, 150, 200, 128],
+        blend: "",
+        scale: 1,
+        colormap: "seashore",
+      });
+
+      assert.strictEqual(generator.params().items[0][2].colormap, "seashore");
+      assertPixel(generator, 0, 0, [143.875, 255, 128, 128]);
+      assertPixel(generator, 20, 20, [
+        107.68254089355469, 234.8412628173828, 128, 128,
+      ]);
+      assertPixel(generator, 63, 63, [
+        97.52381134033203, 224.76190185546875, 128, 128,
+      ]);
+    });
+
+    it("normalizes a constant one-pixel grid and clamps by contrast", function () {
+      const centered = render(1, 1, {
+        seed: 3,
+        rgba: [255, 255, 255, 255],
+        scale: 1,
+        contrast: 0.5,
+      });
+      assertPixel(centered, 0, 0, [63.75, 63.75, 63.75, 255]);
+
+      const clamped = render(1, 1, {
+        seed: 3,
+        rgba: [255, 255, 255, 255],
+        scale: 1,
+      });
+      assertPixel(clamped, 0, 0, [0, 0, 0, 255]);
+    });
+
+    it("samples non-square textures and treats scale below one as one", function () {
+      const generator = render(50, 30, {
+        seed: 3,
+        rgba: [255, 255, 255, 255],
+        scale: 0,
+      });
+
+      assert.strictEqual(generator.params().items[0][2].scale, 0);
+      assertPixel(generator, 0, 0, [
+        120.85194396972656, 247.89617919921875, 0, 255,
+      ]);
+      assertPixel(generator, 20, 20, [
+        209.7110595703125, 99.73258209228516, 188.72169494628906, 255,
+      ]);
+      assertPixel(generator, 49, 29, [
+        180.39813232421875, 234.30902099609375, 8.961250305175781, 255,
+      ]);
+    });
+  });
 });
