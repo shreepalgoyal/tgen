@@ -711,11 +711,15 @@ module.exports = function (tgen) {
       },
 
       InElastic(x) {
-        return x === 0
-          ? 0
-          : x === 1
-          ? 1
-          : -Math.pow(2, 10 * x - 10) * Math.sin((x * 10 - 10.75) * this.c4);
+        if (x === 0) {
+          return 0;
+        }
+
+        if (x === 1) {
+          return 1;
+        }
+
+        return -Math.pow(2, 10 * x - 10) * Math.sin((x * 10 - 10.75) * this.c4);
       },
 
       OutElastic(x) {
