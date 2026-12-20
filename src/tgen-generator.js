@@ -856,6 +856,25 @@ module.exports = function (tgen) {
       reverse: false,
       size: 255,
 
+      normalizeObject: function (colormap) {
+        if (typeof colormap[0] == "object") {
+          // by items rgba
+
+          let item;
+
+          for (const key in colormap) {
+            item = colormap[key];
+            item.rgba = generator.rgba(item.rgba);
+            colormap[key] = item;
+          }
+
+          return colormap;
+        }
+
+        // by name
+        return generator.randItemSeed(colormap);
+      },
+
       init: function (colormap, size, callback) {
         this.data = null;
         this.reverse = false; // must not leak from a previous "!name" colormap
@@ -871,20 +890,7 @@ module.exports = function (tgen) {
 
         // colormap random by arrays
         if (typeof colormap == "object") {
-          if (typeof colormap[0] == "object") {
-            // by items rgba
-
-            let item;
-
-            for (const key in colormap) {
-              item = colormap[key];
-              item.rgba = generator.rgba(item.rgba);
-              colormap[key] = item;
-            }
-          } else {
-            // by name
-            colormap = generator.randItemSeed(colormap);
-          }
+          colormap = this.normalizeObject(colormap);
         }
 
         // random
