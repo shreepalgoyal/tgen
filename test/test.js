@@ -983,4 +983,29 @@ describe("tgen", function () {
     assert.strictEqual(pixel6[3], 255);
   });
 
+  describe("easing", function () {
+    describe("OutElastic", function () {
+      it("returns 0 for x === 0", function () {
+        const generator = tgen.init();
+
+        assert.strictEqual(generator.easing.OutElastic(0), 0);
+      });
+
+      it("returns 1 for x === 1", function () {
+        const generator = tgen.init();
+
+        assert.strictEqual(generator.easing.OutElastic(1), 1);
+      });
+
+      it("evaluates the elastic formula for intermediate values", function () {
+        const generator = tgen.init();
+        generator.easing.c4 = (2 * Math.PI) / 3;
+
+        assertFloatEqual(generator.easing.OutElastic(0.5), 1.015625);
+        assertFloatEqual(generator.easing.OutElastic(0.25), 0.9116116523516816);
+        assertFloatEqual(generator.easing.OutElastic(0.75), 1.00552427172802);
+      });
+    });
+  });
+
 });
