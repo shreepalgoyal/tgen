@@ -45,23 +45,10 @@ module.exports = function (tgen) {
           return grid[wrap(y, size) * size + wrap(x, size)];
         };
 
-        let step = Math.max(1, Math.floor(size / scale));
-        let amplitude = 1;
-        let x, y, half;
-
-        for (y = 0; y < size; y += step) {
-          for (x = 0; x < size; x += step) {
-            grid[y * size + x] = random();
-          }
-        }
-
-        while (step > 1) {
-          half = step / 2;
-          amplitude *= params.roughness;
-
+        const squarePass = function (step, half, amplitude) {
           // square: centers of the cells
-          for (y = half; y < size; y += step) {
-            for (x = half; x < size; x += step) {
+          for (let y = half; y < size; y += step) {
+            for (let x = half; x < size; x += step) {
               grid[y * size + x] =
                 (at(x - half, y - half) +
                   at(x + half, y - half) +
@@ -71,10 +58,12 @@ module.exports = function (tgen) {
                 (random() - 0.5) * amplitude;
             }
           }
+        };
 
+        const diamondPass = function (step, half, amplitude) {
           // diamond: middles of the edges
-          for (y = 0; y < size; y += half) {
-            for (x = (y / half) % 2 === 0 ? half : 0; x < size; x += step) {
+          for (let y = 0; y < size; y += half) {
+            for (let x = (y / half) % 2 === 0 ? half : 0; x < size; x += step) {
               grid[y * size + x] =
                 (at(x - half, y) +
                   at(x + half, y) +
@@ -84,7 +73,22 @@ module.exports = function (tgen) {
                 (random() - 0.5) * amplitude;
             }
           }
+        };
 
+        let step = Math.max(1, Math.floor(size / scale));
+        let amplitude = 1;
+
+        for (let y = 0; y < size; y += step) {
+          for (let x = 0; x < size; x += step) {
+            grid[y * size + x] = random();
+          }
+        }
+
+        while (step > 1) {
+          const half = step / 2;
+          amplitude *= params.roughness;
+          squarePass(step, half, amplitude);
+          diamondPass(step, half, amplitude);
           step = half;
         }
 
