@@ -671,11 +671,13 @@ module.exports = function (tgen) {
       },
 
       InOutExpo(x) {
-        return x === 0
-          ? 0
-          : x === 1
-          ? 1
-          : x < 0.5
+        if (x === 0) {
+          return 0;
+        }
+        if (x === 1) {
+          return 1;
+        }
+        return x < 0.5
           ? Math.pow(2, 20 * x - 10) / 2
           : (2 - Math.pow(2, -20 * x + 10)) / 2;
       },
