@@ -983,4 +983,323 @@ describe("tgen", function () {
     assert.strictEqual(pixel6[3], 255);
   });
 
+  describe("renderItem", function () {
+    it("renders nothing for an empty item list", function () {
+      const generator = tgen.init(8, 8);
+      const events = [];
+
+      const result = generator.render({ items: [] }, function (name) {
+        events.push(name);
+      });
+
+      assert.strictEqual(result, generator);
+      assert.strictEqual(generator.layers.length, 0);
+      assert.deepStrictEqual(generator.params().items, []);
+      assert.deepStrictEqual(events, ["before-render", "after-render"]);
+    });
+
+    it("defaults missing and null item params to an empty object", function () {
+      const items = [[0, "fill"], [0, "fill", null]];
+
+      items.forEach(function (item) {
+        const generator = tgen.init(8, 8);
+
+        generator.render({ items: [item] });
+
+        const stored = generator.config.items[0][2];
+        assert.ok(stored && typeof stored === "object");
+        assert.strictEqual(stored.rgba.length, 4);
+        assert.strictEqual(generator.layers.length, 1);
+        assert.strictEqual(generator.params().items[0][1], "fill");
+        assert.strictEqual(generator.texture.data.length, 8 * 8 * 4);
+      });
+    });
+
+    it("uses currentId when layerId is null for non-copy effects", function () {
+      const generator = tgen.init(8, 8);
+
+      generator.render({
+        items: [
+          [0, "fill", { rgba: [10, 20, 30, 255] }],
+          [null, "fill", { rgba: [40, 50, 60, 255] }],
+        ],
+      });
+
+      assert.strictEqual(generator.layers.length, 1);
+      assert.strictEqual(generator.layers[1], undefined);
+      assert.strictEqual(generator.params().items[1][0], 0);
+      assert.deepStrictEqual(
+        Array.from(generator.texture.get(0, 0)),
+        [40, 50, 60, 255]
+      );
+    });
+
+    it("uses the next layer id when layerId is null for copy", function () {
+      const generator = tgen.init(8, 8);
+
+      generator.render({
+        items: [
+          [0, "fill", { rgba: [10, 20, 30, 255] }],
+          [null, "copy", { layer: 0 }],
+        ],
+      });
+
+      assert.strictEqual(generator.layers.length, 2);
+      assert.deepStrictEqual(
+        Array.from(generator.layers[1].slice(0, 4)),
+        [10, 20, 30, 255]
+      );
+      assert.deepStrictEqual(
+        Array.from(generator.texture.get(0, 0)),
+        [10, 20, 30, 255]
+      );
+      assert.strictEqual(generator.params().items[1][0], 1);
+    });
+
+    it("propagates config.seed only to effects whose defaults define seed", function () {
+      const nullSeed = tgen.init(8, 8);
+      nullSeed.render({
+        seed: 55,
+        items: [[0, "clouds", { seed: null, roughness: 2 }]],
+      });
+      assert.strictEqual(nullSeed.params().items[0][2].seed, 55);
+
+      const missingSeed = tgen.init(8, 8);
+      missingSeed.render({
+        seed: 55,
+        items: [[0, "clouds"]],
+      });
+      assert.strictEqual(missingSeed.params().items[0][2].seed, 55);
+
+      const explicitSeed = tgen.init(8, 8);
+      explicitSeed.render({
+        seed: 55,
+        items: [[0, "clouds", { seed: 999 }]],
+      });
+      assert.strictEqual(explicitSeed.params().items[0][2].seed, 999);
+
+      const noSeedDefault = tgen.init(8, 8);
+      noSeedDefault.render({
+        seed: 55,
+        items: [[0, "copy", { layer: 0 }]],
+      });
+      const copyParams = noSeedDefault.params().items[0][2];
+      assert.ok(copyParams && !("seed" in copyParams));
+
+      [undefined, null].forEach(function (seed) {
+        const generator = tgen.init(8, 8);
+
+        generator.render({
+          seed: seed,
+          items: [[0, "fill", { seed: 42, rgba: [1, 2, 3, 255] }]],
+        });
+
+        assert.strictEqual(generator.params().items[0][2].seed, 42);
+      });
+    });
+
+    it("resolves a random effect through randProperty", function () {
+      const generator = tgen.init(8, 8);
+      const original = generator.randProperty;
+      let randomCalls = 0;
+
+      generator.randProperty = function (current, obj) {
+        if (arguments.length === 1) {
+          randomCalls++;
+          return "fill";
+        }
+
+        return original.call(generator, current, obj);
+      };
+
+      generator.render({
+        items: [[0, "random", { rgba: [12, 34, 56, 255] }]],
+      });
+
+      assert.strictEqual(randomCalls, 1);
+      assert.strictEqual(generator.layers.length, 1);
+      assert.strictEqual(generator.params().items[0][1], "fill");
+      assert.deepStrictEqual(
+        Array.from(generator.texture.get(0, 0)),
+        [12, 34, 56, 255]
+      );
+    });
+
+    it("resolves an array effect through randItemSeed", function () {
+      const generator = tgen.init(8, 8);
+
+      generator.render({
+        items: [[0, ["fill", "fill"], { rgba: [1, 2, 3, 255] }]],
+      });
+
+      assert.strictEqual(generator.layers.length, 1);
+      assert.strictEqual(generator.params().items[0][1], "fill");
+      assert.deepStrictEqual(
+        Array.from(generator.texture.get(0, 0)),
+        [1, 2, 3, 255]
+      );
+    });
+
+    it("reloads an existing layer and clears for a missing layer", function () {
+      const switchBack = tgen.init(8, 8);
+      switchBack.render({
+        items: [
+          [0, "fill", { rgba: [255, 0, 0, 255] }],
+          [1, "fill", { rgba: [0, 0, 255, 255] }],
+          [0, "invert", { channels: [1, 1, 1, 0] }],
+        ],
+      });
+
+      assert.deepStrictEqual(
+        Array.from(switchBack.texture.get(0, 0)),
+        [0, 255, 255, 255]
+      );
+      assert.deepStrictEqual(
+        Array.from(switchBack.layers[0].slice(0, 4)),
+        [0, 255, 255, 255]
+      );
+      assert.deepStrictEqual(
+        Array.from(switchBack.layers[1].slice(0, 4)),
+        [0, 0, 255, 255]
+      );
+
+      const missing = tgen.init(8, 8);
+      missing.render({
+        items: [
+          [0, "fill", { rgba: [255, 0, 0, 255] }],
+          [2, "fill", { rgba: [0, 255, 0, 255], skip: true }],
+        ],
+      });
+
+      assert.strictEqual(missing.layers.length, 3);
+      assert.strictEqual(missing.layers[1], undefined);
+      assert.deepStrictEqual(
+        Array.from(missing.layers[2].slice(0, 4)),
+        [0, 0, 0, 255]
+      );
+      assert.deepStrictEqual(
+        Array.from(missing.texture.get(0, 0)),
+        [0, 0, 0, 255]
+      );
+      assert.strictEqual(missing.params().items.length, 1);
+    });
+
+    it("calls generator methods as effects without storing them", function () {
+      const generator = tgen.init(8, 8);
+      const received = [];
+
+      generator.customEffect = function (values) {
+        received.push(values);
+      };
+
+      generator.render({ items: [[0, "customEffect", { foo: 1 }]] });
+
+      assert.strictEqual(received.length, 1);
+      assert.strictEqual(received[0], generator.config.items[0][2]);
+      assert.strictEqual(received[0].foo, 1);
+      assert.strictEqual(generator.layers.length, 1);
+      assert.deepStrictEqual(generator.params().items, []);
+      assert.deepStrictEqual(
+        Array.from(generator.texture.get(0, 0)),
+        [0, 0, 0, 255]
+      );
+    });
+
+    it("skips effects when params.skip is true", function () {
+      const generator = tgen.init(8, 8);
+      let called = 0;
+
+      generator.customEffect = function () {
+        called++;
+      };
+
+      generator.render({ items: [[0, "customEffect", { skip: true }]] });
+
+      assert.strictEqual(called, 0);
+      assert.strictEqual(generator.layers.length, 1);
+      assert.deepStrictEqual(generator.params().items, []);
+      assert.deepStrictEqual(
+        Array.from(generator.texture.get(0, 0)),
+        [0, 0, 0, 255]
+      );
+    });
+
+    it("warns and continues for an undefined effect", function () {
+      const generator = tgen.init(8, 8);
+      const warnings = [];
+      const originalWarn = console.warn;
+
+      console.warn = function (message) {
+        warnings.push(message);
+      };
+
+      try {
+        generator.render({
+          seed: 55,
+          items: [[0, "does-not-exist", {}]],
+        });
+      } finally {
+        console.warn = originalWarn;
+      }
+
+      assert.deepStrictEqual(warnings, ["undefined effect: does-not-exist"]);
+      assert.strictEqual(generator.layers.length, 1);
+      assert.deepStrictEqual(generator.params().items, []);
+      assert.deepStrictEqual(
+        Array.from(generator.texture.get(0, 0)),
+        [0, 0, 0, 255]
+      );
+    });
+
+    it("emits before and after effect events around each item", function () {
+      const generator = tgen.init(8, 8);
+      const events = [];
+
+      generator.render(
+        {
+          seed: 55,
+          items: [
+            [0, "fill", { rgba: [10, 20, 30, 255] }],
+            [0, "invert", { channels: [1, 1, 1, 0] }],
+          ],
+        },
+        function (eventName, data) {
+          if (eventName === "before-effect" || eventName === "after-effect") {
+            events.push({
+              eventName: eventName,
+              layerId: data.layerId,
+              itemIndex: data.itemIndex,
+              effect: data.effect,
+              params: data.params,
+              hasLayer: "layer" in data,
+            });
+          }
+        }
+      );
+
+      assert.strictEqual(events.length, 4);
+      assert.deepStrictEqual(
+        events.map(function (event) {
+          return [
+            event.eventName,
+            event.layerId,
+            event.itemIndex,
+            event.effect,
+            event.hasLayer,
+          ];
+        }),
+        [
+          ["before-effect", 0, 0, undefined, true],
+          ["after-effect", 0, 0, undefined, true],
+          ["before-effect", 0, 1, undefined, true],
+          ["after-effect", 0, 1, undefined, true],
+        ]
+      );
+      assert.strictEqual(events[0].params.seed, 55);
+      assert.strictEqual(events[1].params.seed, 55);
+      assert.strictEqual(events[1].params.rgba[0], 10);
+      assert.strictEqual(events[3].params.channels[0], 1);
+    });
+  });
+
 });
