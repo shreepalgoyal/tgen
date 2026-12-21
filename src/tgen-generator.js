@@ -1484,6 +1484,31 @@ module.exports = function (tgen) {
       return this;
     };
 
+    const applyItemSeed = function (config, effect, values) {
+      if (
+        config.seed !== undefined &&
+        config.seed !== null &&
+        self.defaults[effect] &&
+        self.defaults[effect].seed !== undefined
+      ) {
+        if (values.seed === undefined || values.seed === null) {
+          values.seed = config.seed;
+        }
+      }
+    };
+
+    const runItemEffect = function (config, index, effect, values, layerId) {
+      if (!values.skip) {
+        if (generator[effect] != undefined) {
+          generator[effect](values);
+        } else if (self.effects[effect] != undefined) {
+          config.items[index][2] = generator.doEffect(effect, values, layerId);
+        } else {
+          console.warn("undefined effect: " + effect);
+        }
+      }
+    };
+
     generator.renderItem = function (index, currentId, config, name) {
       if (!config.items[index]) {
         return;
@@ -1500,16 +1525,7 @@ module.exports = function (tgen) {
         layerId = effect === "copy" ? currentId + 1 : currentId;
       }
 
-      if (
-        config.seed !== undefined &&
-        config.seed !== null &&
-        self.defaults[effect] &&
-        self.defaults[effect].seed !== undefined
-      ) {
-        if (values.seed === undefined || values.seed === null) {
-          values.seed = config.seed;
-        }
-      }
+      applyItemSeed(config, effect, values);
 
       if (effect == "random") {
         effect = generator.randProperty(generator.defaults);
@@ -1537,15 +1553,7 @@ module.exports = function (tgen) {
         params: values,
       });
 
-      if (!values.skip) {
-        if (generator[effect] != undefined) {
-          generator[effect](values);
-        } else if (self.effects[effect] != undefined) {
-          config.items[index][2] = generator.doEffect(effect, values, layerId);
-        } else {
-          console.warn("undefined effect: " + effect);
-        }
-      }
+      runItemEffect(config, index, effect, values, layerId);
 
       generator.layers[layerId] = generator.texture.export();
 
