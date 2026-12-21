@@ -74,6 +74,17 @@ const render = function ($g, params) {
   return params;
 };
 
+const prepare = function ($g, params) {
+  // because of backward compatibility
+  if (params.colorize === null) {
+    params.colorize = 1;
+  } else {
+    params.colorize = $g.randByArraySeed(params.colorize);
+  }
+
+  params.size = $g.randByArraySeed(params.size);
+};
+
 module.exports = function (tgen) {
   // subplasma - aDDict2
 
@@ -84,17 +95,6 @@ module.exports = function (tgen) {
     colorize: null,
     size: [1, 7],
     opacity: 1,
-  };
-
-  const prepare = function ($g, params) {
-    // because of backward compatibility
-    if (params.colorize === null) {
-      params.colorize = 1;
-    } else {
-      params.colorize = $g.randByArraySeed(params.colorize);
-    }
-
-    params.size = $g.randByArraySeed(params.size);
   };
 
   tgen.effect("subplasma", params, render, prepare);
