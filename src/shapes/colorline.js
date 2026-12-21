@@ -2,17 +2,18 @@ module.exports = function (tgen) {
   // colorLine
   tgen.shape(
     "colorLine",
-    function ($g, x1, y1, x2, y2, colorMap, weight, fadeinout) {
+    function ($g, x1, y1, x2, y2, colorMap, options) {
       const colorMapSize = colorMap.length;
       const d = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
       const dx = (x2 - x1) / d;
       const dy = (y2 - y1) / d;
+      const hasOptions = options !== null && typeof options === "object";
+      const weight = (hasOptions ? options.weight : options) || 1;
+      const fadeinout = hasOptions ? options.fadeinout : arguments[7];
 
       let percent, index, w, i, alpha;
       let x = 0;
       let y = 0;
-
-      weight = weight || 1;
 
       for (i = 0; i < d; i++) {
         x = x1 + dx * i;

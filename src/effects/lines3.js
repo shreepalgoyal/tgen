@@ -46,16 +46,10 @@ module.exports = function (tgen) {
             $g.texture.width *
             (params.amplitude / 100);
           x2 = x1 + $g.texture.width * (params.size / 100);
-          $g.shape.colorLine(
-            $g,
-            x1,
-            y,
-            x2,
-            y,
-            $g.colormap.data,
-            params.weight,
-            params.fadeinout
-          );
+          $g.shape.colorLine($g, x1, y, x2, y, $g.colormap.data, {
+            weight: params.weight,
+            fadeinout: params.fadeinout,
+          });
         }
       } else {
         for (x = 0; x < $g.texture.width; x += params.step) {
@@ -64,16 +58,10 @@ module.exports = function (tgen) {
             $g.texture.width *
             (params.amplitude / 100);
           y2 = y1 + $g.texture.height * (params.size / 100);
-          $g.shape.colorLine(
-            $g,
-            x,
-            y1,
-            x,
-            y2,
-            $g.colormap.data,
-            params.weight,
-            params.fadeinout
-          );
+          $g.shape.colorLine($g, x, y1, x, y2, $g.colormap.data, {
+            weight: params.weight,
+            fadeinout: params.fadeinout,
+          });
         }
       }
 
